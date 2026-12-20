@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { pool } from './db.js';
+import { redis } from './redis.js';
 
 export const jadwalRouter = Router();
 
@@ -8,13 +9,7 @@ jadwalRouter.get('/stasiun', async (req, res) => {
   res.json(rows);
 });
 
-// Contoh: /api/jadwal?asal=MDN&tujuan=RAP
-jadwalRouter.get('/jadwal', async (req, res) => {
-  const { asal, tujuan, tanggal } = req.query;
-  if (!asal || !tujuan) {
-    return res.status(400).json({ pesan: 'asal dan tujuan wajib diisi (kode stasiun)' });
-  }
-
+async function cariJadwal(asal, tujuan, tanggal) {
   let sql = `
     SELECT j.id, k.nama AS kereta, k.kelas, a.kode AS asal, t.kode AS tujuan,
            j.berangkat, j.tiba, j.harga,
@@ -34,7 +29,37 @@ jadwalRouter.get('/jadwal', async (req, res) => {
   sql += ' ORDER BY j.berangkat';
 
   const [rows] = await pool.query(sql, params);
-  res.json(rows);
+  return rows;
+}
+
+// Versi TANPA cache: setiap permintaan langsung ke database
+// Contoh: /api/jadwal?asal=MDN&tujuan=RAP
+jadwalRouter.get('/jadwal', async (req, res) => {
+  const { asal, tujuan, tanggal } = req.query;
+  if (!asal || !tujuan) {
+    return res.status(400).json({ pesan: 'asal dan tujuan wajib diisi (kode stasiun)' });
+  }
+  res.json(await cariJadwal(asal, tujuan, tanggal));
+});
+
+// Versi DENGAN cache Redis: hasil disimpan 10 detik
+jadwalRouter.get('/jadwal-cache', async (req, res) => {
+  const { asal, tujuan, tanggal } = req.query;
+  if (!asal || !tujuan) {
+    return res.status(400).json({ pesan: 'asal dan tujuan wajib diisi (kode stasiun)' });
+  }
+
+  const key = `cache:jadwal:${asal}:${tujuan}:${tanggal ?? 'semua'}`;
+  const tersimpan = await redis.get(key);
+  if (tersimpan) {
+    res.set('X-Cache', 'HIT');
+    return res.type('json').send(tersimpan);
+  }
+
+  const data = await cariJadwal(asal, tujuan, tanggal);
+  await redis.set(key, JSON.stringify(data), 'EX', 10);
+  res.set('X-Cache', 'MISS');
+  res.json(data);
 });
 
 jadwalRouter.get('/jadwal/:id/kursi', async (req, res) => {
