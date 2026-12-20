@@ -8,6 +8,13 @@ const JUMLAH = 100;
 const JADWAL = 2;
 const KURSI = 5;
 
+try {
+  await fetch(`${BASE}/ping`);
+} catch {
+  console.error('Server belum menyala. Jalankan "npm run dev" di terminal lain dulu.');
+  process.exit(1);
+}
+
 // 1) Siapkan 100 user uji
 const ids = [];
 for (let i = 1; i <= JUMLAH; i++) {

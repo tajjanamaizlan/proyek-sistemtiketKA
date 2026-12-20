@@ -6,12 +6,14 @@ import { authRouter, wajibLogin } from './auth.js';
 import { jadwalRouter } from './jadwal.js';
 import { pesanRouter } from './pesan.js';
 import { naiveRouter } from './naive.js';
+import { eksperimenRouter } from './eksperimen.js';
 
 const app = express();
 app.use(cors());
 app.use(express.json());
 app.use('/api', pesanRouter);
 app.use('/api', naiveRouter);
+app.use('/api', eksperimenRouter);
 
 app.get('/api/ping', async (req, res) => {
   const [rows] = await pool.query('SELECT COUNT(*) AS total FROM stasiun');

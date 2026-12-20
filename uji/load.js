@@ -11,6 +11,12 @@ const DURASI = 10;              // detik per pengujian
 const ULANG = 3;                // tiap pengujian diulang, lalu dirata-rata
 
 const rata = (arr) => arr.reduce((a, b) => a + b, 0) / arr.length;
+try {
+  await fetch(`${BASE}/ping`);
+} catch {
+  console.error('Server belum menyala. Jalankan "npm run dev" di terminal lain dulu.');
+  process.exit(1);
+}
 
 // Pemanasan supaya hasil pertama tidak timpang
 for (const e of ENDPOINT) {
